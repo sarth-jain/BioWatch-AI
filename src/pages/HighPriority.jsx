@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
+import { queryWithFallback } from '../lib/publicQueries';
 
 const SEVERITY_CONFIG = {
     Low:      { color: 'bg-green-100 text-green-800 border-green-200',  dot: 'bg-green-500',  badge: '🟢', ring: 'ring-green-400' },
@@ -104,11 +104,15 @@ function TrackReport() {
         setSearched(false);
 
         try {
-            const { data: rep, error: repErr } = await supabase
-                .from('public_reports')
-                .select('id, report_number, category, description, status, severity_level, created_at, latitude, longitude')
-                .eq('report_number', num)
-                .single();
+            const { data: rep, error: repErr } = await queryWithFallback(
+                'public_reports',
+                'reports',
+                (table) =>
+                    table
+                        .select('id, report_number, category, description, status, severity_level, created_at, latitude, longitude')
+                        .eq('report_number', num)
+                        .single()
+            );
 
             if (repErr || !rep) {
                 setError(`No report found with ID BW-${num}. Double-check your report ID.`);
@@ -120,14 +124,24 @@ function TrackReport() {
             setResult(rep);
 
             // Fetch approved proof submissions for this report
-            const { data: proofData } = await supabase
-                .from('public_proof_submissions')
-                .select('id, report_id, submitted_by, role, photo_url, notes, created_at')
-                .eq('report_id', rep.id)
-                .order('created_at', { ascending: false });
+            const { data: proofData } = await queryWithFallback(
+                'public_proof_submissions',
+                'proof_submissions',
+                (table) =>
+                    table
+                        .select('id, report_id, submitted_by, role, photo_url, notes, created_at')
+                        .eq('report_id', rep.id)
+                        .order('created_at', { ascending: false }),
+                (table) =>
+                    table
+                        .select('id, report_id, submitted_by, role, photo_url, notes, created_at')
+                        .eq('report_id', rep.id)
+                        .eq('review_status', 'approved')
+                        .order('created_at', { ascending: false })
+            );
 
             setProofs(proofData || []);
-        } catch (err) {
+        } catch {
             setError('Search failed. Please try again.');
         } finally {
             setLoading(false);
@@ -267,22 +281,30 @@ export default function HighPriority() {
     async function fetchReports() {
         try {
             // Active (open) high/critical/escalated reports from restricted public view
-            const { data: active, error: e1 } = await supabase
-                .from('public_reports')
-                .select('id, report_number, category, description, latitude, longitude, severity_level, priority_score, status, media_flag, created_at, public_visibility')
-                .or('public_visibility.eq.true,severity_level.in.(High,Critical)')
-                .neq('status', 'Closed')
-                .order('priority_score', { ascending: false });
+            const { data: active, error: e1 } = await queryWithFallback(
+                'public_reports',
+                'reports',
+                (table) =>
+                    table
+                        .select('id, report_number, category, description, latitude, longitude, severity_level, priority_score, status, media_flag, created_at, public_visibility')
+                        .or('public_visibility.eq.true,severity_level.in.(High,Critical)')
+                        .neq('status', 'Closed')
+                        .order('priority_score', { ascending: false })
+            );
 
             if (e1) throw e1;
 
             // Recently resolved with proof
-            const { data: resolved, error: e2 } = await supabase
-                .from('public_reports')
-                .select('id, report_number, category, description, latitude, longitude, severity_level, status, created_at')
-                .eq('status', 'Closed')
-                .order('created_at', { ascending: false })
-                .limit(20);
+            const { data: resolved, error: e2 } = await queryWithFallback(
+                'public_reports',
+                'reports',
+                (table) =>
+                    table
+                        .select('id, report_number, category, description, latitude, longitude, severity_level, status, created_at')
+                        .eq('status', 'Closed')
+                        .order('created_at', { ascending: false })
+                        .limit(20)
+            );
 
             if (e2) throw e2;
 
@@ -291,11 +313,21 @@ export default function HighPriority() {
             // Fetch approved proofs for all reports
             const allIds = [...(active || []).map(r => r.id), ...(resolved || []).map(r => r.id)];
             if (allIds.length > 0) {
-                const { data: proofData } = await supabase
-                    .from('public_proof_submissions')
-                    .select('id, report_id, submitted_by, role, photo_url, notes, created_at')
-                    .in('report_id', allIds)
-                    .order('created_at', { ascending: false });
+                const { data: proofData } = await queryWithFallback(
+                    'public_proof_submissions',
+                    'proof_submissions',
+                    (table) =>
+                        table
+                            .select('id, report_id, submitted_by, role, photo_url, notes, created_at')
+                            .in('report_id', allIds)
+                            .order('created_at', { ascending: false }),
+                    (table) =>
+                        table
+                            .select('id, report_id, submitted_by, role, photo_url, notes, created_at')
+                            .in('report_id', allIds)
+                            .eq('review_status', 'approved')
+                            .order('created_at', { ascending: false })
+                );
 
                 const pMap = {};
                 (proofData || []).forEach(p => {

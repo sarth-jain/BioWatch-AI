@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
+import { queryWithFallback } from '../lib/publicQueries';
 import { ALLOWED_IMAGE_ACCEPT, validateImageFile } from '../lib/imageValidation';
 
 export default function VolunteerProof() {
@@ -26,11 +27,15 @@ export default function VolunteerProof() {
 
     async function fetchVolunteers() {
         try {
-            const { data } = await supabase
-                .from('public_volunteers')
-                .select('id, name, interest_area, assigned_report_id')
-                .not('assigned_report_id', 'is', null)
-                .order('name');
+            const { data } = await queryWithFallback(
+                'public_volunteers',
+                'volunteers',
+                (table) =>
+                    table
+                        .select('id, name, interest_area, assigned_report_id')
+                        .not('assigned_report_id', 'is', null)
+                        .order('name')
+            );
             setVolunteers(data || []);
         } catch (err) {
             console.error(err);
@@ -44,11 +49,15 @@ export default function VolunteerProof() {
         setAssignedReport(null);
         setLoadingReport(true);
         try {
-            const { data } = await supabase
-                .from('public_reports')
-                .select('id, report_number, category, description, status, severity_level, created_at, latitude, longitude')
-                .eq('id', vol.assigned_report_id)
-                .single();
+            const { data } = await queryWithFallback(
+                'public_reports',
+                'reports',
+                (table) =>
+                    table
+                        .select('id, report_number, category, description, status, severity_level, created_at, latitude, longitude')
+                        .eq('id', vol.assigned_report_id)
+                        .single()
+            );
             setAssignedReport(data);
         } catch (err) {
             console.error(err);

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import L from 'leaflet';
-import { supabase } from '../lib/supabase';
+import { queryWithFallback } from '../lib/publicQueries';
 
 const CATEGORY_CONFIG = {
     'Illegal Tree Cutting': { emoji: '🌳' },
@@ -95,10 +95,14 @@ export default function MapView() {
 
     async function fetchReports() {
         try {
-            const { data, error } = await supabase
-                .from('public_reports')
-                .select('id, report_number, category, description, latitude, longitude, image_url, status, severity_level, priority_score, media_flag, created_at')
-                .order('created_at', { ascending: false });
+            const { data, error } = await queryWithFallback(
+                'public_reports',
+                'reports',
+                (table) =>
+                    table
+                        .select('id, report_number, category, description, latitude, longitude, image_url, status, severity_level, priority_score, media_flag, created_at')
+                        .order('created_at', { ascending: false })
+            );
 
             if (error) throw error;
             setReports(data || []);
