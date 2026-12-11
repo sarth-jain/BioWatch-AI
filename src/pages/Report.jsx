@@ -4,6 +4,7 @@ import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-lea
 import L from 'leaflet';
 import { supabase } from '../lib/supabase';
 import { ALLOWED_IMAGE_ACCEPT, validateImageFile } from '../lib/imageValidation';
+import { detectCategoryFromDescription } from '../lib/categoryClassifier';
 import { useLanguage } from '../hooks/useLanguage';
 import { useSpeechToText } from '../hooks/useSpeechToText';
 
@@ -50,6 +51,7 @@ export default function Report() {
 
     const [form, setForm] = useState({
         category: searchParams.get('category') || '',
+        categorySource: searchParams.get('category') ? 'manual' : null,
         description: '',
         reporter_name: '',
         reporter_contact: '',
@@ -82,9 +84,16 @@ export default function Report() {
         setForm((prev) => {
             const existing = prev.description;
             const needsSpace = existing.length > 0 && !/\s$/.test(existing);
+            const nextDescription = `${existing}${needsSpace ? ' ' : ''}${spokenText}`;
+            if (prev.categorySource === 'manual') {
+                return { ...prev, description: nextDescription };
+            }
+            const detected = detectCategoryFromDescription(nextDescription);
             return {
                 ...prev,
-                description: `${existing}${needsSpace ? ' ' : ''}${spokenText}`,
+                description: nextDescription,
+                category: detected || (prev.categorySource === 'auto' ? '' : prev.category),
+                categorySource: detected ? 'auto' : null,
             };
         });
     }, []);
@@ -107,7 +116,7 @@ export default function Report() {
         const cat = searchParams.get('category');
         if (cat) {
             const match = CATEGORIES.find(c => c.toLowerCase().includes(cat.toLowerCase()));
-            if (match) setForm(f => ({ ...f, category: match }));
+            if (match) setForm(f => ({ ...f, category: match, categorySource: 'manual' }));
         }
     }, [searchParams]);
 
@@ -185,6 +194,29 @@ export default function Report() {
 
     function handleChange(e) {
         const { name, value, type, checked } = e.target;
+        if (name === 'category') {
+            setForm(f => ({
+                ...f,
+                category: value,
+                categorySource: value ? 'manual' : null,
+            }));
+            return;
+        }
+        if (name === 'description') {
+            setForm(f => {
+                if (f.categorySource === 'manual') {
+                    return { ...f, description: value };
+                }
+                const detected = detectCategoryFromDescription(value);
+                return {
+                    ...f,
+                    description: value,
+                    category: detected || (f.categorySource === 'auto' ? '' : f.category),
+                    categorySource: detected ? 'auto' : null,
+                };
+            });
+            return;
+        }
         setForm(f => ({ ...f, [name]: type === 'checkbox' ? checked : value }));
     }
 
@@ -280,7 +312,7 @@ export default function Report() {
         clearSpeechError();
         setSubmitted(false);
         setSubmittedReport(null);
-        setForm({ category: '', description: '', reporter_name: '', reporter_contact: '', pmc_flag: false, pmc_id: '' });
+        setForm({ category: '', categorySource: null, description: '', reporter_name: '', reporter_contact: '', pmc_flag: false, pmc_id: '' });
         setImage(null);
         setImageContentType(null);
         setImagePreview(null);
@@ -344,7 +376,14 @@ export default function Report() {
 
                             {/* Category */}
                             <div>
-                                <label className="block text-sm font-semibold text-eco-900 mb-2">{t('report.categoryLabel')}</label>
+                                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                    <label className="block text-sm font-semibold text-eco-900">{t('report.categoryLabel')}</label>
+                                    {form.category && form.categorySource === 'auto' && (
+                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-eco-100 text-eco-800 border border-eco-300 animate-fade-in">
+                                            ✨ {t('report.autoDetectedCategory')}
+                                        </span>
+                                    )}
+                                </div>
                                 <select name="category" value={form.category} onChange={handleChange} className="select-field">
                                     <option value="">{t('report.selectCategory')}</option>
                                     {CATEGORIES.map(c => (
@@ -422,7 +461,15 @@ export default function Report() {
                                         {form.description && (
                                             <button
                                                 type="button"
-                                                onClick={() => setForm((f) => ({ ...f, description: '' }))}
+                                                onClick={() =>
+                                                    setForm((f) => ({
+                                                        ...f,
+                                                        description: '',
+                                                        ...(f.categorySource === 'auto'
+                                                            ? { category: '', categorySource: null }
+                                                            : {}),
+                                                    }))
+                                                }
                                                 className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-gray-500 hover:text-red-600 hover:bg-red-50 border border-gray-200 transition-colors"
                                             >
                                                 {t('voice.clearText')}

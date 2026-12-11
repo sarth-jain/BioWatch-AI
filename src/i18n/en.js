@@ -119,6 +119,7 @@ export const en = {
         title: 'Report an Issue',
         subtitle: "Help us protect Pune's environment. Your report takes less than a minute.",
         categoryLabel: 'Category *',
+        autoDetectedCategory: 'Auto-detected from description',
         selectCategory: 'Select a category...',
         relevantAuthority: 'Relevant Authority',
         viewAllOfficials: 'View all officials →',

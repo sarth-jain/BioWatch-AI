@@ -119,6 +119,7 @@ export const hi = {
         title: 'समस्या की रिपोर्ट करें',
         subtitle: 'पुणे के पर्यावरण की रक्षा में हमारी मदद करें। आपकी रिपोर्ट में एक मिनट से भी कम समय लगता है।',
         categoryLabel: 'श्रेणी *',
+        autoDetectedCategory: 'विवरण से स्वतः पहचाना गया',
         selectCategory: 'श्रेणी चुनें...',
         relevantAuthority: 'संबंधित प्राधिकरण',
         viewAllOfficials: 'सभी अधिकारी देखें →',

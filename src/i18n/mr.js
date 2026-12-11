@@ -119,6 +119,7 @@ export const mr = {
         title: 'समस्येची तक्रार नोंदवा',
         subtitle: 'पुण्याचे पर्यावरण जपण्यास आम्हाला मदत करा. तक्रार नोंदवायला एक मिनिटापेक्षा कमी वेळ लागतो.',
         categoryLabel: 'प्रकार *',
+        autoDetectedCategory: 'वर्णनावरून आपोआप ओळखले',
         selectCategory: 'प्रकार निवडा...',
         relevantAuthority: 'संबंधित प्राधिकरण',
         viewAllOfficials: 'सर्व अधिकारी पहा →',
